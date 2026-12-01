@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ITTechGenie | Employee Leave Management Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <span class="logo-badge">ITG</span>
+      <div>
+        <h1>ITTechGenie Leave Portal</h1>
+        <small id="app-version">Release v1.0 | HR Operations</small>
+      </div>
+    </div>
+    <nav class="role-switcher" aria-label="Portal View Switcher">
+      <button id="btn-employee-view" class="tab-btn active" onclick="switchRole('employee')">
+        Employee Portal
+      </button>
+      <button id="btn-manager-view" class="tab-btn" onclick="switchRole('manager')">
+        Manager Portal
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Summary KPI Cards -->
+    <section class="kpi-grid" aria-label="Leave Summary">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Requests</span>
+        <strong id="stat-total">0</strong>
+      </div>
+      <div class="kpi-card pending">
+        <span class="kpi-label">Pending Approval</span>
+        <strong id="stat-pending">0</strong>
+      </div>
+      <div class="kpi-card approved">
+        <span class="kpi-label">Approved</span>
+        <strong id="stat-approved">0</strong>
+      </div>
+      <div class="kpi-card rejected">
+        <span class="kpi-label">Rejected</span>
+        <strong id="stat-rejected">0</strong>
+      </div>
+    </section>
+
+    <!-- ==================== EMPLOYEE VIEW ==================== -->
+    <section id="employee-section" class="view-section">
+      <div class="grid-two-col">
+        <!-- Leave Request Form -->
+        <div class="card">
+          <h2>Apply for Leave</h2>
+          <p class="subtitle">Submit a new leave request for manager review.</p>
+          <form id="leave-form" novalidate>
+            <div class="form-group">
+              <label for="empName">Employee Full Name *</label>
+              <input type="text" id="empName" placeholder="e.g., Ananya Sharma" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="empId">Employee ID *</label>
+                <input type="text" id="empId" placeholder="e.g., ITG-1042" required />
+              </div>
+              <div class="form-group">
+                <label for="department">Department *</label>
+                <select id="department" required>
+                  <option value="">Select Department</option>
+                  <option value="Development">Development</option>
+                  <option value="Testing">Testing</option>
+                  <option value="Training">Training</option>
+                  <option value="Administration">Administration</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="leaveType">Leave Type *</label>
+              <select id="leaveType" required>
+                <option value="">Select Leave Type</option>
+                <option value="Annual Leave">Annual Leave</option>
+                <option value="Sick Leave">Sick Leave</option>
+                <option value="Casual Leave">Casual Leave</option>
+                <option value="Compensatory Off">Compensatory Off</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="startDate">Start Date *</label>
+                <input type="date" id="startDate" required />
+              </div>
+              <div class="form-group">
+                <label for="endDate">End Date *</label>
+                <input type="date" id="endDate" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="reason">Reason for Leave *</label>
+              <textarea id="reason" rows="3" placeholder="Provide brief details..." required></textarea>
+            </div>
+
+            <div id="form-error" class="alert error hidden" role="alert"></div>
+            <div id="form-success" class="alert success hidden" role="status"></div>
+
+            <button type="submit" class="btn btn-primary full-width">Submit Leave Request</button>
+          </form>
+        </div>
+
+        <!-- Employee Read-Only Status Tracker -->
+        <div class="card">
+          <div class="card-header-flex">
+            <div>
+              <h2>Submitted Leave Requests</h2>
+              <p class="subtitle">Read-only status tracking. Approvals require Manager access.</p>
+            </div>
+            <input type="text" id="empSearch" class="search-input" placeholder="Filter by ID or Name..." />
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Employee</th>
+                  <th>Dept</th>
+                  <th>Type & Dates</th>
+                  <th>Status</th>
+                  <th>Manager Note</th>
+                </tr>
+              </thead>
+              <tbody id="employee-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MANAGER VIEW ==================== -->
+    <section id="manager-section" class="view-section hidden">
+      <div class="card">
+        <div class="card-header-flex">
+          <div>
+            <h2>Manager Approval & Administration Console</h2>
+            <p class="subtitle">Approve, reject, edit leave dates/remarks, or purge invalid records.</p>
+          </div>
+          <div class="manager-controls">
+            <select id="statusFilter">
+              <option value="ALL">All Statuses</option>
+              <option value="Pending">Pending Only</option>
+              <option value="Approved">Approved Only</option>
+              <option value="Rejected">Rejected Only</option>
+            </select>
+            <button class="btn btn-outline" onclick="toggleStorageInspector()">Inspect Storage</button>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Request ID</th>
+                <th>Employee & Dept</th>
+                <th>Leave Type</th>
+                <th>Dates (Days)</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Manager Remarks</th>
+                <th>Manager Actions</th>
+              </tr>
+            </thead>
+            <tbody id="manager-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Manager Edit Modal -->
+      <div id="edit-modal" class="modal hidden">
+        <div class="modal-content">
+          <h3>Edit Leave Record (Manager Privilege)</h3>
+          <input type="hidden" id="edit-req-id" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="edit-start">Start Date</label>
+              <input type="date" id="edit-start" />
+            </div>
+            <div class="form-group">
+              <label for="edit-end">End Date</label>
+              <input type="date" id="edit-end" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="edit-remark">Manager Remarks</label>
+            <input type="text" id="edit-remark" placeholder="e.g., Approved with handover to Ravi" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-outline" onclick="closeEditModal()">Cancel</button>
+            <button class="btn btn-primary" onclick="saveManagerEdit()">Save Changes</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Browser Storage Inspector Panel -->
+      <div id="storage-inspector" class="card storage-box hidden">
+        <div class="card-header-flex">
+          <h3>Browser Storage Inspector (`localStorage["itg_leave_requests"]`)</h3>
+          <button class="btn btn-danger btn-sm" onclick="clearAllStorage()">Reset Demo Data</button>
+        </div>
+        <pre id="storage-json-output"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

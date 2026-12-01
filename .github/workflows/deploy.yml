@@ -1,0 +1,72 @@
+name: ITTechGenie CI/CD & Rollback Pipeline
+
+on:
+  push:
+    branches: [ "main", "feature/*" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      rollback_sha:
+        description: "Optional: Commit SHA to rollback to (leave empty for normal deploy)"
+        required: false
+        default: ""
+
+jobs:
+  automated-testing:
+    name: Run Automated Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Test Dependencies & Run Jest
+        working-directory: ./tests
+        run: |
+          npm install
+          npm test
+
+  deploy-to-azure-vm:
+    name: Deploy or Rollback on Azure VM
+    needs: automated-testing
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.AZURE_VM_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.AZURE_VM_IP }} >> ~/.ssh/known_hosts
+
+      - name: Deploy New Release OR Execute Rollback
+        run: |
+          TARGET_SHA="${{ github.event.inputs.rollback_sha }}"
+          if [ -z "$TARGET_SHA" ]; then
+            echo "Deploying new release: ${{ github.sha }}"
+            ssh ${{ secrets.AZURE_VM_USER }}@${{ secrets.AZURE_VM_IP }} "mkdir -p /var/www/releases/${{ github.sha }}"
+            scp -r app/* ${{ secrets.AZURE_VM_USER }}@${{ secrets.AZURE_VM_IP }}:/var/www/releases/${{ github.sha }}/
+            ssh ${{ secrets.AZURE_VM_USER }}@${{ secrets.AZURE_VM_IP }} "
+              rm -rf /var/www/html/* &&
+              cp -r /var/www/releases/${{ github.sha }}/* /var/www/html/ &&
+              sudo systemctl reload apache2 nginx
+            "
+          else
+            echo "ROLLBACK TRIGGERED to version: $TARGET_SHA"
+            ssh ${{ secrets.AZURE_VM_USER }}@${{ secrets.AZURE_VM_IP }} "
+              if [ ! -d /var/www/releases/$TARGET_SHA ]; then
+                echo 'Release SHA not found on server!' && exit 1;
+              fi
+              rm -rf /var/www/html/* &&
+              cp -r /var/www/releases/$TARGET_SHA/* /var/www/html/ &&
+              sudo systemctl reload apache2 nginx
+            "
+          fi
